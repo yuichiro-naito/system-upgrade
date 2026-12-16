@@ -1,0 +1,43 @@
+#!/bin/sh
+
+set -e
+
+[ `id -u` != 0 ] && echo "Root priviledges are required" && exit 1
+
+LOADER=/boot/loader.efi
+[ ! -x $LOADER ] && echo "Loader is not found." && exit 1
+
+MACHINE=`uname -m`
+case $MACHINE in
+    amd64)
+	ARCH=x64
+	;;
+    arm64)
+	ARCH=aa64
+	;;
+    *)
+	echo "Unsupported architecture: $MACHINE"
+	exit 1
+esac
+
+ESP=`efibootmgr -E -p 2> /dev/null`
+[ -z "$ESP" ] && echo "ESP is not mounted." && exit 1
+
+BOOTLOADER=${ESP}/efi/boot/boot${ARCH}.efi
+FBSDLOADER=${ESP}/efi/freebsd/loader.efi
+
+if cmp $LOADER $FBSDLOADER > /dev/null; then
+    echo "Loader is up to date. No need to install."
+    exit 0
+fi
+
+if cmp $BOOTLOADER $FBSDLOADER > /dev/null; then
+    echo "updating $BOOTLOADER"
+    mv $BOOTLOADER $BOOTLOADER.bak
+    cp -p $LOADER $BOOTLOADER
+fi
+
+echo "updating $FBSDLOADER"
+mv $FBSDLOADER $FBSDLOADER.bak
+cp -p $LOADER $FBSDLOADER
+echo "Done."
