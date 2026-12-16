@@ -2,42 +2,30 @@
 
 set -e
 
-[ $# -lt 1 ] &&  echo "$0: <release version>" && exit 1
+[ $# -lt 1 ] && echo "$0: <release version>" && exit 1
 [ `id -u` != 0 ] && echo "Root priviledges are required" && exit 1
 
-checknum(){
-    case "$1" in
-	[0-9]*)
-	    return 1
-	    ;;
-	*)
-	    return 0
-    esac
-}
+ver="${1%%-*}"
+case "$ver" in
+    [0-9][0-9]*.[0-9])
+	MAJOR="${ver%%.*}"
+	MINOR="${ver#*.}"
+	;;
+    *)
+	echo "unknown version"
+	exit 1
+	;;
+esac
 
-MINOR=`echo $1 | cut -f 1 -d '-'`
-MAJOR=`echo $MINOR | cut -f 1 -d '.'`
-MINOR=`echo $MINOR | cut -f 2 -d '.'`
+[ $MAJOR -lt 15 ] && echo "Unsupported prior to 15.0-RELEASE." && exit 1
 
-if checknum "$MAJOR"; then
-    echo "Major verion must be a number."
-    exit 1
-fi
-if [ $MAJOR -lt 15 ]; then
-    echo "Unsupported prior to 15.0-RELEASE."
-    exit 1
-fi
-if checknum "$MINOR"; then
-    echo "Minor verion must be a number."
-    exit 1
-fi
-
-OSVER=`printf "%2d%02d000" $MAJOR $MINOR`
 if bectl list > /dev/null 2>&1; then
     VERSION=`freebsd-version -ku | sort -V | tail -n 1`
     TIMESTAMP=`date +"%Y-%m-%d_%H%M%S"`
     bectl create -r ${VERSION}_${TIMESTAMP}
 fi
+
+OSVER=`printf "%2d%02d000" $MAJOR $MINOR`
 pkg upgrade -yr FreeBSD-ports pkg
 pkg -oABI=FreeBSD:${MAJOR}:$(uname -p) -oOSVERSION=${OSVER} upgrade -r FreeBSD-base
 
